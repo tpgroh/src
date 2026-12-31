@@ -1,0 +1,14 @@
+```
+File ::= Module* Circuit
+
+Module ::= "module" id Circuit
+
+Circuit ::= "{" Stmt ; Stmt* "}"
+
+Stmt ::= id "←" Pins Pins* ";"
+       | "out" "." Range "←" Pins ";"
+
+Pins ::= ("in" | id) "." Range
+
+Range ::= num ("-" num)?
+```

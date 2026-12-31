@@ -1,0 +1,15 @@
+module xor {
+    a ← nand in.1 in.2;
+    b ← nand in.1 a.1;
+    c ← nand in.2 a.1;
+    d ← nand b.1 c.1;
+    out.1 ← d.1;
+}
+
+{
+    s <- xor in.1 in.2;
+    n <- nand in.1 in.2;
+    c <- nand n.1 n.1;
+    out.1 <- s.1;
+    out.2 <- c.1;
+}
