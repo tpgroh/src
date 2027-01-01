@@ -113,13 +113,14 @@ static void draw_leftpanel (gui_t *gui)
 
 			switch (gui->selected_node->kind) {
 			case AST_STM: {
-				nk_layout_row_dynamic(gui->ctx, 20, 1);
-
 				ast_stmt_t *stmt;
 				stmt = (typeof(stmt)) gui->selected_node;
+				nk_layout_row_dynamic(gui->ctx, 20, 1);
 				nk_labelf(gui->ctx, NK_TEXT_LEFT, "module `%s`", stmt->module_name);
+				nk_labelf(gui->ctx, NK_TEXT_LEFT, "pos (%.0f, %.0f)", stmt->gui_pos.x, stmt->gui_pos.y);
 
 				// node fill color
+				nk_layout_row_dynamic(gui->ctx, 20, 1);
 				nk_label(gui->ctx, "fill color", NK_TEXT_LEFT);
 				nk_layout_row_dynamic(gui->ctx, 25, 1);
 				if (nk_combo_begin_color(gui->ctx, nk_rgb_cf(stmt->gui_color), nk_vec2(nk_widget_width(gui->ctx), 200))) {

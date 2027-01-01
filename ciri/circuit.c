@@ -38,11 +38,8 @@ static inline void wire_apply(circuit_t *circuit, uint32_t id)
 
 uint32_t circuit_eval (circuit_t *circuit, uint32_t in)
 {
-	circuit->in.out = in;
-	for (uint32_t k = 0; k < circuit->in.num_wires; k++)
-		wire_apply(circuit, circuit->in.first_wire + k);
-
-	for (uint32_t i = 0; i < circuit->num_modules; i++) {
+	circuit_get_module(circuit, 0)->in = in;
+	for (uint32_t i = 1; i < circuit->num_modules - 1; i++) {
 		// evaluate module
 		module_t *m = circuit_get_module(circuit, i);
 		m->eval(m);
@@ -52,5 +49,5 @@ uint32_t circuit_eval (circuit_t *circuit, uint32_t in)
 			wire_apply(circuit, m->first_wire + k);
 	}
 
-	return circuit->out.in;
+	return circuit->modules[circuit->num_modules - 1].in;
 }

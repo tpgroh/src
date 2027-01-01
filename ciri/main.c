@@ -45,6 +45,8 @@ int main (int argc, char **argv)
 		gui_step(&gui);
 
 cleanup:
+	emit(stdout, &p.ast);
+
 	gui_stop(&gui);
 	region_release(&scratch);
 

@@ -1,14 +1,13 @@
 #include <locale.h>
-#include <wchar.h>
 
 #include "ciri.h"
 
 typedef struct ast_pin_list_t {
-	SLIST_ENTRY(ast_pin_list_t) entry;
+	SIMPLEQ_ENTRY(ast_pin_list_t) entry;
 	ast_pin_t pin;
 } ast_pin_list_t;
 
-const char* tokkind2str(uint8_t kind) {
+static const char* tokkind2str(uint8_t kind) {
 	switch(kind) {
 		case TOK_LBR: return "TOK_LBR";
 		case TOK_RBR: return "TOK_RBR";
@@ -18,6 +17,9 @@ const char* tokkind2str(uint8_t kind) {
 		case TOK_ASN: return "TOK_ASN";
 		case TOK_DOT: return "TOK_DOT";
 		case TOK_MIN: return "TOK_MIN";
+		case TOK_POS: return "TOK_POS";
+		case TOK_COL: return "TOK_COL";
+		case TOK_EOF: return "TOK_EOF";
 		default:      return "TOK_???";
 	}
 }
@@ -37,74 +39,8 @@ static ast_module_t *lookup_module(ast_parse_t *p, const char* modulename)
 	return NULL;
 }
 
-void lex (FILE *stream, Region *scratch, token_t *tok)
-{
-	assert(stream);
-	assert(scratch);
-	assert(tok);
-
-	*tok = (typeof(*tok)) {0};
-	wint_t c;
-	while ((c = fgetwc(stream))) {
-		if (c == WEOF) {
-			tok->kind = TOK_EOF;
-			return;
-		}
-
-		switch (c) {
-		case L';': tok->kind = TOK_SEM; break;
-		case L'.': tok->kind = TOK_DOT; break;
-		case L'-': tok->kind = TOK_MIN; break;
-		case L'{': tok->kind = TOK_LBR; break;
-		case L'}': tok->kind = TOK_RBR; break;
-		case L'←': tok->kind = TOK_ASN; break;
-		case L'<':
-			c = fgetwc(stream);
-			if (c != L'-') die("expected `-` for `<-` token");
-			tok->kind = TOK_ASN;
-			break;
-		case L'a' ... L'z':
-		case L'A' ... L'Z': {
-			long pos = ftell(stream);
-			if (pos < 0) die("could not tell position in stream");
-			size_t len = 0;
-			wint_t first = c;
-			do { c = fgetwc(stream); len++; }
-			while ((c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') || (c >= L'0' && c <= L'9'));
-			if (fseek(stream, pos, SEEK_SET) != 0) die("could not go back in stream");
-			char *id = region_alloc(scratch, sizeof (char) * (len + 1));
-			if (id == NULL) die("could not allocate string");
-			id[0] = (char)first;
-			for (size_t i = 1; i < len; i++) id[i] = (char) fgetwc(stream);
-			id[len] = '\0';
-			tok->kind = TOK_IDN;
-			tok->id = id;
-			break;
-		}
-		case L'0' ... L'9': {
-			uint8_t num = 0;
-			do { num = 10*num + (uint8_t) (L'0' - c); c = fgetwc(stream); }
-			while (c >= L'0' && c <= L'9');
-			ungetwc(c, stream);
-			tok->kind = TOK_NUM;
-			tok->num = num;
-			break;
-		}
-		case L'\n':
-		case L'\r':
-		case L' ':
-		case L'\t': break;
-		default: warn("skipping %lc", c);
-		}
-
-		if (tok->kind == 0) continue;
-		return;
-	}
-}
-
 #define lex(p) do { \
 	lex ((p)->stream, (p)->region, &(p)->tok); \
-	info("next token is `%s`", tokkind2str((p)->tok.kind)); \
 } while (0)
 #define expect(p, b, ctx) do { \
 	if ((p)->tok.kind != (b)) \
@@ -196,38 +132,53 @@ static void parse_stmt (ast_parse_t *p)
 		expect(p, TOK_IDN, "while parsing assign `Stmt`");
 		char *module_name = p->tok.id;
 		lex(p);
-		SLIST_HEAD(, ast_pin_list_t) pins;
-		SLIST_INIT(&pins);
+		SIMPLEQ_HEAD(, ast_pin_list_t) pins;
+		SIMPLEQ_INIT(&pins);
 		size_t num_pins = 0;
 		do {
 			ast_pin_list_t *pin;
 			pin = region_alloc(p->region, sizeof(*pin));
 			if (pin == NULL) die("could not allocate");
-			SLIST_INSERT_HEAD(&pins, pin, entry);
+			SIMPLEQ_INSERT_TAIL(&pins, pin, entry);
 			assert(p->cur_pin == NULL);
 			p->cur_pin = &pin->pin;
 			parse_pins(p);
 			p->cur_pin = NULL;
 			num_pins++;
-		} while (p->tok.kind != TOK_SEM);
+		} while (p->tok.kind == TOK_IDN);
 		ast_stmt_t *stmt;
 		stmt = region_alloc(p->region, sizeof(*stmt) + num_pins * sizeof(stmt->pins[0]));
 		if (stmt == NULL) die("could not allocate");
 		stmt->head.kind = AST_STM;
 		stmt->instance = instance;
 		stmt->module_name = module_name;
-		stmt->gui_pos.x = 0;
-		stmt->gui_pos.y = 0;
+		stmt->gui_pos.x = 0.0f;
+		stmt->gui_pos.y = 0.0f;
 		stmt->opt_module = lookup_module(p, module_name);
 		stmt->gui_color = COLOR_NODE_FILL;
 		p->cur_module->num_sub_modules += stmt->opt_module ? stmt->opt_module->num_sub_modules : 1;
 		stmt->num_pins = num_pins;
 		size_t k = 0;
 		ast_pin_list_t *pin;
-		SLIST_FOREACH(pin, &pins, entry)
+		SIMPLEQ_FOREACH(pin, &pins, entry)
 			memcpy(&stmt->pins[k++], &pin->pin, sizeof(pin->pin));
 		assert(k == num_pins);
 		SIMPLEQ_INSERT_TAIL(&p->cur_module->circuit, &stmt->head, entry);
+
+		if (p->tok.kind == TOK_POS) {
+			lex(p);
+			bool neg;
+			if (p->tok.kind == TOK_MIN) { neg = true; lex(p); }
+			else neg = false;
+			expect(p, TOK_NUM, "while parsing `Stmt`");
+			stmt->gui_pos.x = neg ? - (float) p->tok.num : (float) p->tok.num;
+			lex(p);
+			if (p->tok.kind == TOK_MIN) { neg = true; lex(p); }
+			else neg = false;
+			expect(p, TOK_NUM, "while parsing `Stmt`");
+			stmt->gui_pos.y = neg ? - (float) p->tok.num : (float) p->tok.num;
+			lex(p);
+		}
 	}
 	expect(p, TOK_SEM, "while parsing `Stmt`");
 	lex(p);

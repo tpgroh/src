@@ -41,16 +41,12 @@ struct module_t {
 	uint32_t       in;                    //< state of input pins
 	uint32_t       out;                   //< state of output pins
 	uint32_t       first_wire;            //< id of first outgoing wire
-	uint8_t        num_in;                //< number of input pins
-	uint8_t        num_out;               //< number of output pins
 	uint8_t        num_wires;             //< number of outgoing wires
 	char           name[MODULE_NAME_LEN]; //< name
 	module_eval_fn eval;                  //< eval function
 };
 
 typedef struct circuit_t {
-	module_t  in;
-	module_t  out;
 	wire_t   *wires;
 	module_t *modules;
 	uint32_t  num_wires;
@@ -59,7 +55,7 @@ typedef struct circuit_t {
 
 typedef struct token_t {
 	union {
-		uint8_t  num;
+		uint32_t num;
 		char    *id;
 	};
 	enum : uint8_t {
@@ -71,6 +67,8 @@ typedef struct token_t {
 		TOK_ASN,
 		TOK_DOT,
 		TOK_MIN,
+		TOK_POS,
+		TOK_COL,
 		TOK_EOF
 	} kind;
 } token_t;
@@ -154,10 +152,12 @@ typedef struct gui_t {
 
 wire_t *circuit_get_wire (circuit_t *circuit, uint32_t id);
 module_t *circuit_get_module (circuit_t *circuit, uint32_t id);
+void lex (FILE *stream, Region *scratch, token_t *tok);
 int parse (ast_parse_t *p);
 int gui_setup (gui_t *gui);
 void gui_step (gui_t *gui);
 void gui_stop(gui_t *gui);
+void emit (FILE *stream, const ast_t *ast);
 
 #define die(...) do { \
 	error(__VA_ARGS__); \
