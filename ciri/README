@@ -10,7 +10,7 @@ Stmt ::= id "←" id Pins Pins* (Pos)? (Color)?";"
 
 Pins ::= ("in" | id) "." Range
 
-Pos ::= "@" num num
+Pos ::= "@" ("-")?num ("-")?num
 
 Color ::= "#" [0-9a-f]^6
 
