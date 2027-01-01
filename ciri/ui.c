@@ -1,13 +1,39 @@
 #include "ciri.h"
 
-#define PANEL_WIDTH			230.0f
-#define MOD_WIDTH			150
-#define MOD_HEIGHT			100
-#define WINDOW_TITLE			"Circuit Simulator"
-#define WINDOW_WIDTH			800
-#define WINDOW_HEIGHT			600
-#define COLOR_NODE_BORDER		nk_color_cf(nk_rgb(10, 10, 10))
-#define COLOR_NODE_BORDER_SELECTED	nk_color_cf(nk_rgb(150, 180, 230))
+static void draw_text(gui_t *gui, struct nk_command_buffer *canvas, struct nk_rect r, const char *text, struct nk_colorf color)
+{
+	assert(gui);
+	assert(canvas);
+	assert(text);
+
+	int len = (int) strlen(text);
+	float w = gui->node_font.width(gui->node_font.userdata, gui->node_font.height, text, len);
+	w = fminf(w + 1.0f, r.w);
+
+	struct nk_rect t = nk_rect(r.x + (r.w - w) / 2, r.y + (r.h - gui->node_font.height) / 2,
+	                           w, gui->node_font.height);
+	nk_draw_text(canvas, t, text, len, &gui->node_font, nk_rgba(0, 0, 0, 0), nk_rgb_cf(color));
+}
+
+static void draw_wire(gui_t *gui, struct nk_command_buffer *canvas, struct nk_vec2 from, struct nk_vec2 to)
+{
+	from.x += MOD_WIDTH;
+	from.y += (MOD_HEIGHT / 2);
+	to.y   += (MOD_HEIGHT / 2);
+
+	float ax = (from.x - gui->view.x) * gui->zoom;
+	float ay = (from.y - gui->view.y) * gui->zoom;
+	float bx = (to.x - gui->view.x) * gui->zoom;
+	float by = (to.y - gui->view.y) * gui->zoom;
+
+	float d = fmaxf(fabsf(bx - ax) * 0.5f, 30.0f * gui->zoom);
+
+	nk_stroke_curve(canvas, ax, ay,
+	                ax + d, ay,        /* control point 1 */
+	                bx - d, by,        /* control point 2 */
+	                bx, by,
+	                fmaxf(10.0f * gui->zoom, 1.0f), nk_rgb_cf(gui->color_wire));
+}
 
 static void draw_leftpanel (gui_t *gui)
 {
@@ -47,7 +73,7 @@ static void draw_leftpanel (gui_t *gui)
 			nk_combo_end(gui->ctx);
 		}
 
-		// node border colors
+		// node border and wire colors
 		nk_layout_row_dynamic(gui->ctx, 20, 1);
 		nk_label(gui->ctx, "border", NK_TEXT_LEFT);
 		nk_layout_row_dynamic(gui->ctx, 25, 1);
@@ -62,6 +88,14 @@ static void draw_leftpanel (gui_t *gui)
 		if (nk_combo_begin_color(gui->ctx, nk_rgb_cf(gui->color_node_border_selected), nk_vec2(nk_widget_width(gui->ctx), 200))) {
 			nk_layout_row_dynamic(gui->ctx, 150, 1);
 			gui->color_node_border_selected = nk_color_picker(gui->ctx, gui->color_node_border_selected, NK_RGB);
+			nk_combo_end(gui->ctx);
+		}
+		nk_layout_row_dynamic(gui->ctx, 20, 1);
+		nk_label(gui->ctx, "wire", NK_TEXT_LEFT);
+		nk_layout_row_dynamic(gui->ctx, 25, 1);
+		if (nk_combo_begin_color(gui->ctx, nk_rgb_cf(gui->color_wire), nk_vec2(nk_widget_width(gui->ctx), 200))) {
+			nk_layout_row_dynamic(gui->ctx, 150, 1);
+			gui->color_wire = nk_color_picker(gui->ctx, gui->color_wire, NK_RGB);
 			nk_combo_end(gui->ctx);
 		}
 
@@ -134,6 +168,13 @@ static void draw_circuit (gui_t *gui)
 			case AST_STM: {
 				ast_stmt_t *stmt;
 				stmt = (typeof(stmt)) node;
+
+				// draw input wires
+				for (uint8_t i = 0; i < stmt->num_pins; i++)
+					if (stmt->pins[i].opt_stmt != NULL)
+						draw_wire(gui, canvas, stmt->pins[i].opt_stmt->gui_pos, stmt->gui_pos);
+
+				// draw module node
 				struct nk_rect r = nk_rect(
 					(stmt->gui_pos.x - gui->view.x) * gui->zoom,
 					(stmt->gui_pos.y - gui->view.y) * gui->zoom,
@@ -141,7 +182,9 @@ static void draw_circuit (gui_t *gui)
 					MOD_HEIGHT * gui->zoom);
 				nk_fill_rect(canvas, r, 4.0f * gui->zoom, nk_rgb_cf(stmt->gui_color));
 				nk_stroke_rect(canvas, r, 4.0f * gui->zoom, 2.0f, gui->selected_node == node ? nk_rgb_cf(gui->color_node_border_selected) : nk_rgb_cf(gui->color_node_border));
+				draw_text(gui, canvas, r, stmt->instance, node == selected_node ? gui->color_node_border_selected : gui->color_node_border);
 
+				// was node just selected
 				if (nk_input_is_mouse_pressed(in, NK_BUTTON_LEFT) && nk_input_is_mouse_hovering_rect(in, r))
 					selected_node = node;
 				break;
@@ -188,7 +231,7 @@ int gui_setup (gui_t *gui)
 	}
 
 	glfwMakeContextCurrent(gui->window);
-	glfwSwapInterval(1);
+	glfwSwapInterval(GUI_SWAP_INTERVAL);
 
 	gui->ctx = nk_glfw3_init(gui->window, NK_GLFW3_INSTALL_CALLBACKS);
 
@@ -200,6 +243,7 @@ int gui_setup (gui_t *gui)
 	gui->frame_time = 0;
 	gui->color_node_border = COLOR_NODE_BORDER;
 	gui->color_node_border_selected = COLOR_NODE_BORDER_SELECTED;
+	gui->color_wire = COLOR_WIRE;
 	gui->cur_module = &gui->ast->module;
 
 	struct nk_font_atlas *atlas;
@@ -216,6 +260,10 @@ void gui_step (gui_t *gui)
 	float dt = (float) (now - gui->last_time);
 	gui->last_time = now;
 	gui->frame_time += (dt - gui->frame_time) * 0.05f;
+
+	// user font
+	gui->node_font = *gui->ctx->style.font;
+	gui->node_font.height *= gui->zoom;
 
 	// update
 	glfwPollEvents();

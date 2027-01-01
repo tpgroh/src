@@ -15,6 +15,19 @@
 #include "nk.h"
 #include "forge.h"
 
+#define PANEL_WIDTH			230.0f
+#define MOD_WIDTH			150
+#define MOD_HEIGHT			100
+#define WINDOW_TITLE			"Circuit Simulator"
+#define WINDOW_WIDTH			800
+#define WINDOW_HEIGHT			600
+#define COLOR_NODE_FILL			nk_color_cf(nk_rgb(60, 90, 140))
+#define COLOR_NODE_BORDER		nk_color_cf(nk_rgb(150, 180, 230))
+#define COLOR_NODE_BORDER_SELECTED	nk_color_cf(nk_rgb(255, 200, 80))
+#define COLOR_WIRE			nk_color_cf(nk_rgb(110, 210, 130))
+#define GUI_SWAP_INTERVAL		1
+
+
 typedef struct wire_t {
 	uint32_t src;
 	uint32_t dst;
@@ -71,10 +84,12 @@ typedef struct ast_node_t {
 	} kind;
 } ast_node_t;
 
+typedef struct ast_stmt_t ast_stmt_t;
 typedef struct ast_pin_t {
-	char    *instance;
-	uint8_t  range_start;
-	uint8_t  range_end;
+	char             *instance;
+	const ast_stmt_t *opt_stmt;
+	uint8_t           range_start;
+	uint8_t           range_end;
 } ast_pin_t;
 
 typedef SIMPLEQ_HEAD(ast_queue_t, ast_node_t) ast_queue_t;
@@ -92,7 +107,7 @@ typedef struct ast_wire_t {
 	ast_pin_t  dst;
 } ast_wire_t;
 
-typedef struct ast_stmt_t {
+struct ast_stmt_t {
 	ast_node_t       head;
 	char            *instance;
 	char            *module_name;
@@ -101,7 +116,7 @@ typedef struct ast_stmt_t {
 	struct nk_vec2   gui_pos;
 	struct nk_colorf gui_color;
 	ast_pin_t        pins[];
-} ast_stmt_t;
+};
 
 typedef struct ast_t {
 	ast_queue_t modules;
@@ -132,6 +147,8 @@ typedef struct gui_t {
 	float               frame_time;
 	struct nk_colorf    color_node_border;
 	struct nk_colorf    color_node_border_selected;
+	struct nk_colorf    color_wire;
+	struct nk_user_font node_font;
 } gui_t;
 
 wire_t *circuit_get_wire (circuit_t *circuit, uint32_t id);

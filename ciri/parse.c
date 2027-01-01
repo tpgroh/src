@@ -112,6 +112,7 @@ static void parse_pins (ast_parse_t *p)
 {
 	assert(p);
 	assert(p->stream);
+	assert(p->cur_module);
 	assert(p->cur_pin);
 	assert(p->region);
 
@@ -129,6 +130,21 @@ static void parse_pins (ast_parse_t *p)
 	} else
 		p->cur_pin->range_end = p->cur_pin->range_start;
 	lex(p);
+
+	// find the stmt
+	p->cur_pin->opt_stmt = NULL;
+	ast_node_t *node;
+	SIMPLEQ_FOREACH(node, &p->cur_module->circuit, entry) {
+		if (node->kind != AST_STM) continue;
+		ast_stmt_t *stmt;
+		stmt = (typeof(stmt)) node;
+		if (strcmp(stmt->instance, p->cur_pin->instance) == 0) {
+			p->cur_pin->opt_stmt = stmt;
+			break;
+		}
+	}
+	if (p->cur_pin->opt_stmt == NULL && strcmp(p->cur_pin->instance, "in") != 0)
+		die("instance `%s` was not assigned", p->cur_pin->instance);
 }
 
 static void parse_stmt (ast_parse_t *p)
@@ -196,6 +212,7 @@ static void parse_stmt (ast_parse_t *p)
 		stmt->gui_pos.x = 0;
 		stmt->gui_pos.y = 0;
 		stmt->opt_module = lookup_module(p, module_name);
+		stmt->gui_color = COLOR_NODE_FILL;
 		p->cur_module->num_sub_modules += stmt->opt_module ? stmt->opt_module->num_sub_modules : 1;
 		stmt->num_pins = num_pins;
 		size_t k = 0;
