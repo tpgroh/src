@@ -102,20 +102,19 @@ static void draw_leftpanel (gui_t *gui)
 static void draw_circuit (gui_t *gui)
 {
 	assert(gui);
+		
+	ast_node_t *selected_node = NULL;
+	const struct nk_input *in = &gui->ctx->input;
 
 	nk_style_push_vec2(gui->ctx, &gui->ctx->style.window.padding, nk_vec2(0, 0));
 
 	if (nk_begin(gui->ctx, "Circuit", nk_rect(PANEL_WIDTH, 0, fmax((float) gui->width - PANEL_WIDTH, 0.0f), (float) gui->height), NK_WINDOW_NO_SCROLLBAR | NK_WINDOW_BACKGROUND)) {
-		bool clicked = false;
-		const struct nk_input *in = &gui->ctx->input;
-
+		// panning
 		if (nk_window_is_hovered(gui->ctx)) {
 			if (nk_input_is_mouse_down(in, NK_BUTTON_RIGHT)) {
 				gui->view.x -= in->mouse.delta.x / gui->zoom;
 				gui->view.y -= in->mouse.delta.y / gui->zoom;
 			}
-			if (nk_input_is_mouse_down(in, NK_BUTTON_LEFT))
-				clicked = true;
 			float scroll = in->mouse.scroll_delta.y;
 			if (scroll != 0.0f) {
 				struct nk_vec2 m = in->mouse.pos;
@@ -126,9 +125,9 @@ static void draw_circuit (gui_t *gui)
 			}
 		}
 
+		// draw on canvas
 		struct nk_command_buffer *canvas = nk_window_get_canvas(gui->ctx);
 		ast_node_t *node;
-		ast_node_t *selected_node = NULL;
 		assert(gui->cur_module);
 		SIMPLEQ_FOREACH(node, &gui->cur_module->circuit, entry) {
 			switch (node->kind) {
@@ -142,7 +141,8 @@ static void draw_circuit (gui_t *gui)
 					MOD_HEIGHT * gui->zoom);
 				nk_fill_rect(canvas, r, 4.0f * gui->zoom, nk_rgb_cf(stmt->gui_color));
 				nk_stroke_rect(canvas, r, 4.0f * gui->zoom, 2.0f, gui->selected_node == node ? nk_rgb_cf(gui->color_node_border_selected) : nk_rgb_cf(gui->color_node_border));
-				if (clicked && nk_input_is_mouse_hovering_rect(in, r))
+
+				if (nk_input_is_mouse_pressed(in, NK_BUTTON_LEFT) && nk_input_is_mouse_hovering_rect(in, r))
 					selected_node = node;
 				break;
 			}
@@ -152,17 +152,23 @@ static void draw_circuit (gui_t *gui)
 			default: assert(0);
 			}
 		}
-		if (clicked) gui->selected_node = selected_node;
 		
-		if (nk_window_is_hovered(gui->ctx) && clicked && gui->selected_node && gui->selected_node->kind == AST_STM) {
+		// if we have not just pressed outside of a node we keep the selected node selected
+		if (selected_node == NULL && !(nk_input_is_mouse_pressed(in, NK_BUTTON_LEFT) && nk_window_is_hovered(gui->ctx)))
+			selected_node = gui->selected_node;
+
+		// drag selected node
+		if (nk_window_is_hovered(gui->ctx) && selected_node && selected_node->kind == AST_STM && nk_input_is_mouse_down(in, NK_BUTTON_LEFT)) {
 			ast_stmt_t *stmt;
-			stmt = (typeof(stmt)) gui->selected_node;
+			stmt = (typeof(stmt)) selected_node;
 			stmt->gui_pos.x += in->mouse.delta.x / gui->zoom;
 			stmt->gui_pos.y += in->mouse.delta.y / gui->zoom;
 		}
 	}
 	nk_end(gui->ctx);
 	nk_style_pop_vec2(gui->ctx);
+
+	gui->selected_node = selected_node;
 }
 
 int gui_setup (gui_t *gui)
@@ -216,8 +222,8 @@ void gui_step (gui_t *gui)
 	nk_glfw3_new_frame();
 	glfwGetWindowSize(gui->window, &gui->width, &gui->height);
 
-	draw_circuit(gui);
 	draw_leftpanel(gui);
+	draw_circuit(gui);
 	
 	int w, h;
 	glfwGetFramebufferSize(gui->window, &w, &h);

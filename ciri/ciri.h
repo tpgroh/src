@@ -122,7 +122,7 @@ typedef struct gui_t {
 	GLFWwindow         *window;
 	struct nk_context  *ctx;
 	const ast_module_t *cur_module;
-	const ast_node_t   *selected_node;
+	ast_node_t         *selected_node;
 	const ast_t        *ast;
 	struct nk_vec2      view;
 	float               zoom;
