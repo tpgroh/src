@@ -11,7 +11,8 @@ int main (int argc, char **argv)
 	Region scratch;
 	region_init(&scratch);
 
-	parse(stdin, &scratch);
+	ast_parse_t p = { .region = &scratch, .stream = stdin};
+	parse(&p);
 
 #ifndef NDEBUG
 	RegionInfo info;
@@ -26,6 +27,15 @@ int main (int argc, char **argv)
 	       info.size, info.capacity
 	);
 #endif
+
+	gui_t gui = { .ast = &p.ast};
+	if (gui_setup(&gui)) goto cleanup;
+	while (!glfwWindowShouldClose(gui.window))
+		gui_step(&gui);
+
+cleanup:
+	gui_stop(&gui);
+	region_release(&scratch);
 
 	return EXIT_SUCCESS;
 }

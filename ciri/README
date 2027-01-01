@@ -5,7 +5,7 @@ Module ::= "module" id Circuit
 
 Circuit ::= "{" Stmt ; Stmt* "}"
 
-Stmt ::= id "←" Pins Pins* ";"
+Stmt ::= id "←" id Pins Pins* ";"
        | "out" "." Range "←" Pins ";"
 
 Pins ::= ("in" | id) "." Range
