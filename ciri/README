@@ -3,12 +3,16 @@ File ::= Module* Circuit
 
 Module ::= "module" id Circuit
 
-Circuit ::= "{" Stmt ; Stmt* "}"
+Circuit ::= "{" Stmt Stmt* "}"
 
-Stmt ::= id "←" id Pins Pins* ";"
+Stmt ::= id "←" id Pins Pins* (Pos)? (Color)?";"
        | "out" "." Range "←" Pins ";"
 
 Pins ::= ("in" | id) "." Range
+
+Pos ::= "@" num num
+
+Color ::= "#" [0-9a-f]^6
 
 Range ::= num ("-" num)?
 ```
