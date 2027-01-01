@@ -145,6 +145,7 @@ typedef struct gui_t {
 	int                 height;
 	double              last_time;
 	float               frame_time;
+	bool                reload;
 	struct nk_colorf    color_node_border;
 	struct nk_colorf    color_node_border_selected;
 	struct nk_colorf    color_wire;

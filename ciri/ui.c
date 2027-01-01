@@ -50,6 +50,13 @@ static void draw_leftpanel (gui_t *gui)
 		nk_label(gui->ctx, "Modules", NK_TEXT_LEFT);
 		nk_labelf(gui->ctx, NK_TEXT_LEFT, "%zu / %zu", gui->cur_module->num_sub_modules, gui->ast->module.num_sub_modules);
 
+		// reload
+		nk_layout_row_dynamic(gui->ctx, 25, 2);
+		if (nk_button_label(gui->ctx, "Reload"))
+			info("reload requested");
+		if (nk_button_label(gui->ctx, "Save"))
+			info("save requested");
+
 		// module selection
 		nk_layout_row_dynamic(gui->ctx, 20, 1);
 		nk_label(gui->ctx, "Circuit", NK_TEXT_LEFT);

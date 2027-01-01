@@ -102,7 +102,10 @@ void lex (FILE *stream, Region *scratch, token_t *tok)
 	}
 }
 
-#define lex(p) lex ((p)->stream, (p)->region, &(p)->tok)
+#define lex(p) do { \
+	lex ((p)->stream, (p)->region, &(p)->tok); \
+	info("next token is `%s`", tokkind2str((p)->tok.kind)); \
+} while (0)
 #define expect(p, b, ctx) do { \
 	if ((p)->tok.kind != (b)) \
 		die("expected to parse `%s` but got `%s` " ctx, tokkind2str((b)), tokkind2str((p)->tok.kind)); \
@@ -121,15 +124,18 @@ static void parse_pins (ast_parse_t *p)
 		die("`Pins` instance must not be `out`");
 	p->cur_pin->instance = p->tok.id;
 	lex(p);
+	expect(p, TOK_DOT, "while parsing `Pins`");
+	lex(p);
+	expect(p, TOK_NUM, "while parsing `Pins`");
 	p->cur_pin->range_start = p->tok.num;
 	lex(p);
 	if (p->tok.kind == TOK_MIN) {
 		lex(p);
 		expect(p, TOK_NUM, "while parsing `Pins`");
 		p->cur_pin->range_end = p->tok.num;
+		lex(p);
 	} else
 		p->cur_pin->range_end = p->cur_pin->range_start;
-	lex(p);
 
 	// find the stmt
 	p->cur_pin->opt_stmt = NULL;
@@ -145,6 +151,7 @@ static void parse_pins (ast_parse_t *p)
 	}
 	if (p->cur_pin->opt_stmt == NULL && strcmp(p->cur_pin->instance, "in") != 0)
 		die("instance `%s` was not assigned", p->cur_pin->instance);
+
 }
 
 static void parse_stmt (ast_parse_t *p)

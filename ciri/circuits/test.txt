@@ -1,15 +1,198 @@
+module not {
+    a <- nand in.1 in.1;
+    out.1 <- a.1;
+}
+
+module and {
+    a <- nand in.1 in.2;
+    b <- not a.1;
+    out.1 <- b.1;
+}
+
+module or {
+    a <- not in.1;
+    b <- not in.2;
+    c <- nand a.1 b.1;
+    out.1 <- c.1;
+}
+
 module xor {
-    a ← nand in.1 in.2;
-    b ← nand in.1 a.1;
-    c ← nand in.2 a.1;
-    d ← nand b.1 c.1;
-    out.1 ← d.1;
+    a <- nand in.1 in.2;
+    b <- nand in.1 a.1;
+    c <- nand in.2 a.1;
+    d <- nand b.1 c.1;
+    out.1 <- d.1;
+}
+
+module mux {
+    n <- not in.3;
+    a <- nand in.1 n.1;
+    b <- nand in.2 in.3;
+    c <- nand a.1 b.1;
+    out.1 <- c.1;
+}
+
+module halfadder {
+    s <- xor in.1 in.2;
+    c <- and in.1 in.2;
+    out.1 <- s.1;
+    out.2 <- c.1;
+}
+
+module fulladder {
+    x <- halfadder in.1 in.2;
+    y <- halfadder x.1 in.3;
+    c <- or x.2 y.2;
+    out.1 <- y.1;
+    out.2 <- c.1;
+}
+
+module addfour {
+    a <- fulladder in.1 in.5 in.9;
+    b <- fulladder in.2 in.6 a.2;
+    c <- fulladder in.3 in.7 b.2;
+    d <- fulladder in.4 in.8 c.2;
+    out.1 <- a.1;
+    out.2 <- b.1;
+    out.3 <- c.1;
+    out.4 <- d.1;
+    out.5 <- d.2;
+}
+
+module addeight {
+    low <- addfour in.1-4 in.9-12 in.17;
+    high <- addfour in.5-8 in.13-16 low.5;
+    out.1-4 <- low.1-4;
+    out.5-9 <- high.1-5;
+}
+
+module notfour {
+    a <- not in.1;
+    b <- not in.2;
+    c <- not in.3;
+    d <- not in.4;
+    out.1 <- a.1;
+    out.2 <- b.1;
+    out.3 <- c.1;
+    out.4 <- d.1;
+}
+
+module noteight {
+    low <- notfour in.1-4;
+    high <- notfour in.5-8;
+    out.1-4 <- low.1-4;
+    out.5-8 <- high.1-4;
+}
+
+module andfour {
+    a <- and in.1 in.5;
+    b <- and in.2 in.6;
+    c <- and in.3 in.7;
+    d <- and in.4 in.8;
+    out.1 <- a.1;
+    out.2 <- b.1;
+    out.3 <- c.1;
+    out.4 <- d.1;
+}
+
+module andeight {
+    low <- andfour in.1-4 in.9-12;
+    high <- andfour in.5-8 in.13-16;
+    out.1-4 <- low.1-4;
+    out.5-8 <- high.1-4;
+}
+
+module orfour {
+    a <- or in.1 in.5;
+    b <- or in.2 in.6;
+    c <- or in.3 in.7;
+    d <- or in.4 in.8;
+    out.1 <- a.1;
+    out.2 <- b.1;
+    out.3 <- c.1;
+    out.4 <- d.1;
+}
+
+module oreight {
+    low <- orfour in.1-4 in.9-12;
+    high <- orfour in.5-8 in.13-16;
+    out.1-4 <- low.1-4;
+    out.5-8 <- high.1-4;
+}
+
+module xorfour {
+    a <- xor in.1 in.5;
+    b <- xor in.2 in.6;
+    c <- xor in.3 in.7;
+    d <- xor in.4 in.8;
+    out.1 <- a.1;
+    out.2 <- b.1;
+    out.3 <- c.1;
+    out.4 <- d.1;
+}
+
+module xoreight {
+    low <- xorfour in.1-4 in.9-12;
+    high <- xorfour in.5-8 in.13-16;
+    out.1-4 <- low.1-4;
+    out.5-8 <- high.1-4;
+}
+
+module muxfour {
+    a <- mux in.1 in.5 in.9;
+    b <- mux in.2 in.6 in.9;
+    c <- mux in.3 in.7 in.9;
+    d <- mux in.4 in.8 in.9;
+    out.1 <- a.1;
+    out.2 <- b.1;
+    out.3 <- c.1;
+    out.4 <- d.1;
+}
+
+module muxeight {
+    low <- muxfour in.1-4 in.9-12 in.17;
+    high <- muxfour in.5-8 in.13-16 in.17;
+    out.1-4 <- low.1-4;
+    out.5-8 <- high.1-4;
+}
+
+module zeroeight {
+    a <- or in.1 in.2;
+    b <- or in.3 in.4;
+    c <- or in.5 in.6;
+    d <- or in.7 in.8;
+    e <- or a.1 b.1;
+    f <- or c.1 d.1;
+    g <- or e.1 f.1;
+    n <- not g.1;
+    out.1 <- n.1;
+}
+
+module equaleight {
+    diff <- xoreight in.1-8 in.9-16;
+    zero <- zeroeight diff.1-8;
+    out.1 <- zero.1;
+}
+
+module alu {
+    inv <- noteight in.9-16;
+    b <- muxeight in.9-16 inv.1-8 in.19;
+    sum <- addeight in.1-8 b.1-8 in.19;
+    conj <- andeight in.1-8 b.1-8;
+    disj <- oreight in.1-8 b.1-8;
+    excl <- xoreight in.1-8 b.1-8;
+    low <- muxeight sum.1-8 conj.1-8 in.17;
+    high <- muxeight disj.1-8 excl.1-8 in.17;
+    res <- muxeight low.1-8 high.1-8 in.18;
+    zero <- zeroeight res.1-8;
+    out.1-8 <- res.1-8;
+    out.9 <- sum.9;
+    out.10 <- zero.1;
 }
 
 {
-    s <- xor in.1 in.2;
-    n <- nand in.1 in.2;
-    c <- nand n.1 n.1;
-    out.1 <- s.1;
-    out.2 <- c.1;
+    main <- alu in.1-19;
+    same <- equaleight in.1-8 in.9-16;
+    out.1-10 <- main.1-10;
+    out.11 <- same.1;
 }
